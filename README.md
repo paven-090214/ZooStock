@@ -28,6 +28,7 @@
 - JJWT library
 - Swagger UI
 - lombok
+- spring-boot-starter-websocket
 
 ## 사용 API
 - iNaturalist API

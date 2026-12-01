@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { isAdminMember, useAuth } from '../auth/auth'
 import { points } from '../lib/format'
+import ChatWidget from './ChatWidget'
 
 export default function Layout() {
   const { token, expired, signOut, member, memberLoading, memberError, refreshMember } = useAuth()
@@ -115,6 +116,8 @@ export default function Layout() {
         </p>
         <span className="footer-credit">동물 이미지 · iNaturalist</span>
       </footer>
+      {/* 모든 화면 오른쪽 아래에 떠 있는 전체 채팅 */}
+      <ChatWidget />
     </div>
   )
 }

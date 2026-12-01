@@ -14,6 +14,20 @@ const PERIODS = [
   ['1d', '1일'],
 ]
 
+// 1개당 가격 영향(0.01% 단위). 백엔드 PriceHistoryService.TRADE_IMPACT_PER_QUANTITY와 같아야 한다.
+const TRADE_IMPACT_PER_QUANTITY = 10n
+
+// 백엔드 TradeService.calculateFillPrice와 같은 계산으로 예상 체결가를 구한다.
+// 매수 = 현재가 × (1 + 수량 × 0.05%) 올림, 매도 = 현재가 × (1 - 수량 × 0.05%) 내림(최소 1).
+// 큰 수량에서도 반올림 오차가 없도록 정수(BigInt)로 계산한다.
+function fillPrice(price, quantity, side) {
+  const base = BigInt(price) * 20000n
+  const slip = BigInt(price) * BigInt(quantity) * TRADE_IMPACT_PER_QUANTITY
+  if (side === 'buy') return Number((base + slip + 19999n) / 20000n)
+  const sell = base - slip
+  return sell <= 0n ? 1 : Math.max(1, Number(sell / 20000n))
+}
+
 function OrderPanel({ token, holding, refresh, holdingError }) {
   const { token: accessToken, refreshMember } = useAuth()
   const location = useLocation()
@@ -28,6 +42,10 @@ function OrderPanel({ token, holding, refresh, holdingError }) {
     Number.isSafeInteger(number) &&
     Number.isSafeInteger(number * token.tokenPrice)
   const insufficient = side === 'sell' && (holdingError || !holding || number > holding.quantity)
+  // 주문 수량만큼 불리해진 예상 체결가. 실제 값은 주문 시점의 가격으로 서버가 정한다.
+  const expectedPrice = valid ? fillPrice(token.tokenPrice, number, side) : null
+  const slippage = expectedPrice == null ? null : Math.abs(expectedPrice - token.tokenPrice)
+  const expectedTotal = expectedPrice == null ? null : BigInt(expectedPrice) * BigInt(number)
   // 로그인 변경·화면 이탈 시 진행 중 요청의 후속 UI 갱신을 중단한다.
   const controller = useRef(null)
   useEffect(() => {
@@ -174,16 +192,30 @@ function OrderPanel({ token, holding, refresh, holdingError }) {
                 </div>
               </>
             )}
+            <div>
+              <dt>예상 체결가</dt>
+              <dd>
+                {expectedPrice == null ? '—' : `${points(expectedPrice)} P`}
+                {!!slippage && (
+                  <small className="slippage">
+                    {' '}
+                    ({side === 'buy' ? '+' : '−'}
+                    {points(slippage)})
+                  </small>
+                )}
+              </dd>
+            </div>
             <div className="total">
               <dt>예상 거래 금액</dt>
               <dd>
-                {valid ? points(number * token.tokenPrice) : '—'} <small>P</small>
+                {expectedTotal == null ? '—' : expectedTotal.toLocaleString('ko-KR')} <small>P</small>
               </dd>
             </div>
           </dl>
           <p className="form-hint">
-            실제 체결가는 주문 처리 시점의 가격으로 결정됩니다. 최신 잔액과 보유 수량은 서버에서
-            검증합니다.
+            주문 수량이 많을수록 체결가가 불리해집니다(1개당 0.05%,{' '}
+            {side === 'buy' ? '매수는 더 비싸게' : '매도는 더 싸게'}). 실제 체결가는 주문 처리
+            시점의 가격으로 결정되며, 최신 잔액과 보유 수량은 서버에서 검증합니다.
           </p>
           {insufficient && (
             // 보유 수량이 0인 것은 오류가 아니라 현재 상태라서 회색 안내로 보여준다.

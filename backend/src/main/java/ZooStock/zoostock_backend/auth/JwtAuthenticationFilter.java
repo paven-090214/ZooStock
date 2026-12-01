@@ -40,6 +40,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         || path.matches("/board/[0-9]+")
                         || path.matches("/token/[0-9]+")
                         ||path.equals("/ranking")
+                        || path.equals(("/chat"))
+                        || path.equals("/ws")
         );
 
         // Swagger 화면과 API 문서
