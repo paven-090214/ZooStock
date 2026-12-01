@@ -20,8 +20,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
             StompEndpointRegistry registry
     ) {
 
+        // 브라우저가 보내는 Origin(접속한 사이트 주소)이 이 목록에 있어야 연결을 허용한다.
+        // 로컬 개발(vite)과 배포 사이트 두 곳만 허용한다.
         registry.addEndpoint("/ws")
-                .setAllowedOrigins("http://localhost:5173");
+                .setAllowedOrigins(
+                        "http://localhost:5173",
+                        "https://zoostock.gleeze.com"
+                );
     }
 
     @Override
