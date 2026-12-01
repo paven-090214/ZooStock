@@ -2,6 +2,7 @@ package ZooStock.zoostock_backend.market;
 
 import ZooStock.zoostock_backend.market.dto.TokenChangeProjection;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -63,4 +64,18 @@ public interface PriceHistoryRepository extends JpaRepository <PriceHistoryEntit
             nativeQuery = true
     )
     public List<TokenEntity> getRandomTokens();
+
+    // 모든 토큰의 현재 가격을 price_history에 한 번의 쿼리로 기록
+    // 토큰마다 save()하면 토큰 수만큼 DB를 왕복하지만, 이 쿼리는 1번만 왕복하여 갱신 시간이 줄어듦
+    // @Modifying : SELECT가 아니라 데이터를 바꾸는 쿼리라는 표시 (반환값 = 추가된 행 수)
+    @Modifying
+    @Query(
+            value = """
+            INSERT INTO price_history (token_id, price, recorded_at)
+            SELECT token_id, token_price, :recordedAt
+            FROM token
+            """,
+            nativeQuery = true
+    )
+    public int insertCurrentPrices(@Param("recordedAt") LocalDateTime recordedAt);
 }
