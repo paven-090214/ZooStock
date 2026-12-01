@@ -2,6 +2,20 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { direction, points, rate } from '../lib/format'
 
+/*
+ * ⚠️ 토큰 이미지 저작권 안내 — 사용 금지 ⚠️
+ *
+ * public/images/tokens/ 의 동물 사진은 ZooStock 대학 과제 시연을 위해 iNaturalist에서
+ * 내려받은 것이며, 저작권은 각 촬영자에게 있다. (촬영자·라이선스: public/images/tokens/CREDITS.md)
+ *
+ * - 모든 사진은 Creative Commons 라이선스(CC0, CC BY, CC BY-SA, CC BY-NC 계열) 사진이다.
+ *   "All rights reserved" 사진은 사용하지 않는다. (원래 대표 사진이 그랬던 27장은 같은 동물의 CC 사진으로 교체함)
+ * - 이 사진들을 과제 외의 목적으로 사용하거나, 복사·수정·재배포하는 것을 금지한다.
+ * - 과제가 끝나면 사진과 사이트를 내린다. 이후 다시 사용하지 않는다.
+ *
+ * Copyright of each photo belongs to its photographer (see CREDITS.md).
+ * Used only for a university course demo. Do not reuse, copy, modify, or redistribute.
+ */
 export function TokenImage({ token, large = false }) {
   const [failed, setFailed] = useState(false)
   return (
