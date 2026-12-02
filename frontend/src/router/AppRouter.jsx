@@ -11,6 +11,7 @@ import Portfolio from '../pages/Portfolio'
 
 import BoardList from '../pages/BoardList'
 import BoardDetail from '../pages/BoardDetail'
+import BoardForm from '../pages/BoardForm'
 
 import Ranking from '../pages/Ranking'
 import Admin from '../pages/Admin'
@@ -84,6 +85,8 @@ export default function AppRouter() {
             <Route path="token/search" element={<TokenList search />} />
             <Route path="token/:id" element={<TokenDetail />} />
             <Route path="ranking" element={<Ranking />} />
+            <Route path="board" element={<BoardList />} />
+            <Route path="board/:id" element={<BoardDetail />} />
             <Route element={<RequireAdmin />}>
               <Route path="admin" element={<Admin />} />
             </Route>
@@ -94,8 +97,8 @@ export default function AppRouter() {
             <Route element={<RequireAuth />}>
               <Route path="mypage" element={<Portfolio />} />
               <Route path="mypage/history" element={<Portfolio history />} />
-              <Route path="board" element={<BoardList />} />
-              <Route path="board/:id" element={<BoardDetail />} />
+              <Route path="board/new" element={<BoardForm />} />
+              <Route path="board/:id/edit" element={<BoardForm edit />} />
             </Route>
             <Route
               path="*"

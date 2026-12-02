@@ -1,31 +1,25 @@
-import { useCallback, useState } from 'react'
-import { Link } from 'react-router'
-import { api } from '../lib/api'
-import { dateTime } from '../lib/format'
+import { useCallback } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useAuth } from '../auth/auth'
+import { api, readPage } from '../lib/api'
+import { dateTime, points } from '../lib/format'
 import { useResource } from '../hooks/useResource'
-import { ResourceState } from '../components/ui'
+import { Pagination, ResourceState } from '../components/ui'
 
 export default function BoardList() {
-  const loader = useCallback((signal) => api('/board', { auth: true, signal }), [])
-  const resource = useResource('board', loader)
-  const [error, setError] = useState('')
-
-  async function submit(event) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const data = new FormData(form)
-    setError('')
-    try {
-      await api('/board/create', {
-        method: 'POST',
-        auth: true,
-        body: { title: data.get('title'), content: data.get('content') },
-      })
-      form.reset()
-      resource.refresh()
-    } catch (e) {
-      setError(e.message)
-    }
+  const { token } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const page = Math.max(1, Number.parseInt(params.get('page'), 10) || 1)
+  const loader = useCallback(
+    async (signal) => readPage(await api(`/board?page=${page}`, { signal })),
+    [page],
+  )
+  const resource = useResource(`board:list:${page}`, loader, 30000)
+  const list = resource.data
+  const posts = list ? list.items : null
+  const changePage = (value) => {
+    setParams({ page: String(value) })
+    window.scrollTo(0, 0)
   }
 
   return (
@@ -38,60 +32,66 @@ export default function BoardList() {
           </h1>
           <p>투자 이야기와 동물 이야기를 나눠보세요.</p>
         </div>
-      </div>
-
-      <form className="panel" onSubmit={submit}>
-        <label className="field">
-          제목
-          <input name="title" required maxLength={255} />
-        </label>
-        <label className="field">
-          내용
-          <textarea name="content" required rows={4} style={{ width: '100%' }} />
-        </label>
-        {error && (
-          <p className="notice error" role="alert">
-            {error}
-          </p>
+        {token ? (
+          <Link className="button" to="/board/new">
+            글쓰기 ↗
+          </Link>
+        ) : (
+          <Link className="button secondary" to="/login" state={{ from: '/board/new' }}>
+            로그인하고 글쓰기
+          </Link>
         )}
-        <button type="submit" className="button">
-          글쓰기
-        </button>
-      </form>
-
+      </div>
+      <div className="list-toolbar">
+        <span>
+          <strong>{list ? points(list.totalElements) : '—'}</strong>개의 글
+          {list?.totalPages > 1 && (
+            <small className="toolbar-page">
+              {' '}
+              · {page} / {list.totalPages} 페이지
+            </small>
+          )}
+        </span>
+      </div>
       <div className="panel">
-        <ResourceState resource={resource} empty={resource.data?.length === 0} emptyMessage="아직 글이 없습니다." />
-        {!!resource.data?.length && (
-          <div className="table-scroll">
-            <table className="token-table">
-              <thead>
-                <tr>
-                  <th scope="col">번호</th>
-                  <th scope="col">제목</th>
-                  <th scope="col">작성자</th>
-                  <th scope="col">조회</th>
-                  <th scope="col">작성일</th>
-                </tr>
-              </thead>
-              <tbody>
-                {resource.data.map((post) => (
-                  <tr key={post.boardId}>
-                    <td>{post.boardId}</td>
-                    <td>
-                      <Link to={`/board/${post.boardId}`}>
-                        <strong>{post.title}</strong>
-                      </Link>
-                    </td>
-                    <td>#{post.memberUid}</td>
-                    <td>{post.viewCount}</td>
-                    <td>{dateTime(post.boardCreatedAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <ResourceState
+          resource={resource}
+          empty={posts?.length === 0}
+          emptyMessage="아직 글이 없습니다. 첫 글을 남겨보세요!"
+        />
+        {!!posts?.length && (
+          <ul className="board-list">
+            {posts.map((post) => (
+              <li key={post.boardId}>
+                <Link to={`/board/${post.boardId}`} className="board-row">
+                  <span className="board-title">
+                    <strong>{post.title}</strong>
+                    {post.commentCount > 0 && (
+                      <span className="board-comment-count" aria-label={`댓글 ${post.commentCount}개`}>
+                        [{post.commentCount}]
+                      </span>
+                    )}
+                  </span>
+                  <span className="board-meta">
+                    <span>{post.memberName}</span>
+                    <span>{dateTime(post.boardCreatedAt)}</span>
+                    <span>조회 {points(post.viewCount)}</span>
+                    <span>♥ {points(post.likeCount)}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
+      {list && (
+        <Pagination
+          page={page}
+          totalPages={list.totalPages}
+          onChange={changePage}
+          label="게시글 목록 페이지"
+        />
+      )}
     </>
   )
 }

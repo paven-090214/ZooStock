@@ -1677,7 +1677,18 @@ tbody tr:hover {
     width: 30px;
     height: 32px;
   }
+  /* 휴대폰: 주 메뉴를 검색창 아래 한 줄로 보여주고, 넘치면 가로로 스크롤한다. */
   .primary-nav {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-content: flex-start;
+    gap: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    font-size: 13px;
+    padding: 2px 0;
+  }
+  .primary-nav::-webkit-scrollbar {
     display: none;
   }
   .account-nav {
@@ -2523,4 +2534,224 @@ tbody tr.mine {
   color: var(--muted);
   font-size: 11px;
   font-weight: 500;
+}
+
+/* 게시판 목록 */
+.board-list li + li {
+  border-top: 1px solid #eef0e9;
+}
+.board-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 22px;
+  transition: background 0.15s;
+}
+.board-row:hover {
+  background: #f7f9f3;
+}
+.board-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.board-title strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-comment-count {
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.board-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.board-meta strong {
+  color: #586e5b;
+}
+
+/* 글쓰기·수정 */
+.board-editor {
+  padding: 24px;
+}
+.field textarea {
+  width: 100%;
+  border: 1px solid #dfe6d5;
+  border-radius: 7px;
+  padding: 12px 13px;
+  color: #31482a;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+  resize: vertical;
+}
+.field textarea:focus {
+  border-color: #91aa78;
+}
+.field-count {
+  align-self: flex-end;
+  color: var(--muted);
+  font-size: 10px;
+}
+.board-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 게시글 상세 */
+.board-article {
+  padding: 28px;
+  margin-bottom: 18px;
+}
+.board-article header {
+  border-bottom: 1px solid #eef0e9;
+  padding-bottom: 16px;
+  margin-bottom: 22px;
+}
+.board-article h1 {
+  font-size: 24px;
+  letter-spacing: -0.8px;
+  line-height: 1.4;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.board-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.8;
+  min-height: 80px;
+}
+.board-article footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+.like-button {
+  border: 1px solid #e3d6d3;
+  background: #fff;
+  color: #b2675c;
+  border-radius: 20px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.like-button.liked {
+  background: #fbefeb;
+  border-color: #e9b7ad;
+}
+
+/* 댓글 */
+.comment-panel {
+  padding: 22px 24px;
+}
+.comment-panel h2 {
+  font-size: 15px;
+  margin-bottom: 14px;
+}
+.comment-panel h2 span {
+  color: var(--green);
+}
+.comment-form textarea {
+  width: 100%;
+  border: 1px solid #dfe6d5;
+  border-radius: 7px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+  background: #fff;
+}
+.comment-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.comment-form-actions small {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 10px;
+}
+.comment-form.reply {
+  margin-top: 8px;
+}
+.comment-guest {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 6px 0 12px;
+}
+.comment-guest a {
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.comment-list {
+  margin-top: 16px;
+}
+.comment-item {
+  padding: 14px 0;
+}
+.comment-list > .comment-item + .comment-item {
+  border-top: 1px solid #eef0e9;
+}
+.comment-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12px;
+}
+.comment-head time {
+  color: var(--muted);
+  font-size: 11px;
+}
+.comment-head .text-button {
+  margin-left: auto;
+}
+.comment-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  margin: 4px 0 6px;
+}
+.reply-list {
+  margin-top: 6px;
+  padding-left: 16px;
+  border-left: 2px solid #e5ecdc;
+}
+.comment-item.reply {
+  padding: 10px 0;
+}
+@media (max-width: 540px) {
+  .board-row {
+    padding: 14px 16px;
+  }
+  .board-article,
+  .board-editor,
+  .comment-panel {
+    padding: 18px 16px;
+  }
+  .board-article h1 {
+    font-size: 20px;
+  }
+  .page-heading > .button {
+    padding: 10px 14px;
+  }
 }
