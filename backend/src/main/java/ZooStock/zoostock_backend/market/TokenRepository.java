@@ -11,7 +11,8 @@ public interface TokenRepository extends JpaRepository<TokenEntity, Long>
 {
     public Optional<TokenEntity> findByTaxonId(Long taxonId);
 
-    public List<TokenEntity> findByTokenNameContaining(String name);
+    // IgnoreCase : 대소문자 구분 없이 검색 (cap, CAP, Cap 모두 Capybara 검색)
+    public List<TokenEntity> findByTokenNameContainingIgnoreCase(String name);
 
     public Optional<TokenEntity> findByTokenId(Long tokenId);
 
