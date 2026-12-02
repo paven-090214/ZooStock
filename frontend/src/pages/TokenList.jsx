@@ -71,9 +71,13 @@ export default function TokenList({ search = false }) {
           resource={resource}
           empty={list?.items.length === 0}
           emptyMessage={
-            !search && page > 1
-              ? '이 페이지에는 토큰이 없습니다.'
-              : '검색 결과 또는 등록된 토큰이 없습니다.'
+            search
+              ? /[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(name)
+                ? '동물 이름은 영어로 등록되어 있어요. 영어 이름으로 검색해주세요. (예: capybara, otter)'
+                : `“${name}”과(와) 일치하는 동물이 없어요. 철자를 확인하거나 이름의 일부만 입력해보세요. (예: cap)`
+              : page > 1
+                ? '이 페이지에는 토큰이 없습니다.'
+                : '등록된 토큰이 없습니다.'
           }
         />
         {!!list?.items.length && <TokenTable tokens={list.items} />}
