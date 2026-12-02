@@ -31,7 +31,8 @@ public class TokenService {
             throw new MarketException(MarketErrorCode.EMPTY_SEARCH_KEYWORD);
         }
 
-        return tokenRepository.findByTokenNameContaining(tokenName)
+        // 앞뒤 공백을 지우고 대소문자 구분 없이 검색
+        return tokenRepository.findByTokenNameContainingIgnoreCase(tokenName.trim())
                 .stream()
                 .map(token -> token.toTokenDTO(
                         token.getTokenId(),
