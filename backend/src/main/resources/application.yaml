@@ -1,3 +1,29 @@
+server:
+  port: 8079
+
+jwt:
+  secret: ${JWT_SECRET}
+
 spring:
+  config:
+    import: "classpath:application_zoostock.yaml"
   application:
     name: zoostock-backend
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # 여러 UPDATE/INSERT를 한 번에 묶어서 DB로 보낸다 (가격 갱신 시 토큰 UPDATE 150개 → 2번 왕복)
+        jdbc:
+          batch_size: 100
+        # 같은 테이블 UPDATE끼리 모아야 묶음이 끊기지 않는다
+        order_updates: true
+  flyway:
+    enabled: true
