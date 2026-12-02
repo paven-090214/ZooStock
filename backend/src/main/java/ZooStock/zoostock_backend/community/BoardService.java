@@ -1,144 +1,218 @@
 package ZooStock.zoostock_backend.community;
 
-import ZooStock.zoostock_backend.community.dto.BoardDTO;
-import ZooStock.zoostock_backend.member.dto.MemberDTO;
+import ZooStock.zoostock_backend.community.dto.BoardDetailResponse;
+import ZooStock.zoostock_backend.community.dto.BoardListResponse;
+import ZooStock.zoostock_backend.community.dto.BoardRequest;
+import ZooStock.zoostock_backend.community.dto.LikeResponse;
+import ZooStock.zoostock_backend.community.exception.BoardErrorCode;
+import ZooStock.zoostock_backend.community.exception.BoardException;
+import ZooStock.zoostock_backend.member.MemberEntity;
+import ZooStock.zoostock_backend.member.MemberRepository;
+import ZooStock.zoostock_backend.member.RoleType;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+@RequiredArgsConstructor
 @Service
 public class BoardService {
 
+    private static final int PAGE_SIZE = 10;
+    private static final int MAX_TITLE_LENGTH = 100;
+    private static final int MAX_CONTENT_LENGTH = 5000;
+
     private final BoardRepository boardRepository;
     private final BoardLikeRepository boardLikeRepository;
+    private final CommentRepository commentRepository;
+    private final MemberRepository memberRepository;
 
-    public BoardService (
-            BoardRepository boardRepository,
-            BoardLikeRepository boardLikeRepository
-    ) {
-        this.boardRepository = boardRepository;
-        this.boardLikeRepository = boardLikeRepository;
-    }
+    public Page<BoardListResponse> getBoards(int page) {
 
-    public List<BoardDTO> getBoards() {
-        // ponytail: 좋아요 수는 목록에서 생략(null). 필요하면 쿼리 1번으로 묶어서 추가
-        return boardRepository.findAll(Sort.by(Sort.Direction.DESC, "boardId")).stream()
-                .map(b -> new BoardDTO(
-                        b.getBoardId(),
-                        b.getMemberUid(),
-                        b.getTitle(),
-                        b.getContent(),
-                        b.getViewCount(),
-                        b.getBoardCreatedAt(),
-                        null
-                ))
+        if (page <= 0)
+            throw new BoardException(BoardErrorCode.INVALID_PAGE);
+
+        Pageable pageable = PageRequest.of(
+                page - 1,
+                PAGE_SIZE,
+                Sort.by(Sort.Direction.DESC, "boardId")
+        );
+
+        Page<BoardEntity> boardPage = boardRepository.findAll(pageable);
+
+        List<Long> memberUidList = boardPage.getContent()
+                .stream()
+                .map(board -> board.getMemberUid())
+                .distinct()
                 .toList();
+
+        Map<Long, String> memberNameMap = new HashMap<>();
+
+        for (MemberEntity member : memberRepository.findAllById(memberUidList)) {
+            memberNameMap.put(member.getMemberUid(), member.getMemberName());
+        }
+
+        return boardPage.map(
+                board -> new BoardListResponse(
+                        board.getBoardId(),
+                        board.getTitle(),
+                        memberNameMap.getOrDefault(board.getMemberUid(), "알 수 없음"),
+                        board.getViewCount(),
+                        boardLikeRepository.countByBoardId(board.getBoardId()),
+                        commentRepository.countByBoardId(board.getBoardId()),
+                        board.getBoardCreatedAt()
+                )
+        );
     }
 
-    public void createBoard(
-            Long memberUid,
-            BoardDTO boardDTO
-    ) {
-        String content = boardDTO.getContent();
-        String title = boardDTO.getTitle();
+    @Transactional
+    public BoardDetailResponse getBoard(Long boardId) {
 
-        if (
-                content == null ||
-                        content.isBlank() ||
-                        title == null ||
-                        title.isBlank()
+        BoardEntity board = boardRepository.findById(boardId)
+                .orElseThrow(() -> new BoardException(BoardErrorCode.BOARD_NOT_FOUND));
+
+        board.setViewCount(board.getViewCount() + 1);
+
+        return toDetailResponse(board);
+    }
+
+    @Transactional
+    public BoardDetailResponse createBoard(Long memberUid, BoardRequest request) {
+
+        validateBoard(request);
+
+        if (!memberRepository.existsById(memberUid))
+            throw new BoardException(BoardErrorCode.MEMBER_NOT_FOUND);
+
+        BoardEntity board = new BoardEntity(
+                memberUid,
+                request.title().trim(),
+                request.content(),
+                new Date()
+        );
+        board.setViewCount(0L);
+
+        boardRepository.save(board);
+
+        return toDetailResponse(board);
+    }
+
+    @Transactional
+    public BoardDetailResponse updateBoard(Long memberUid, Long boardId, BoardRequest request) {
+
+        validateBoard(request);
+
+        BoardEntity board = boardRepository.findById(boardId)
+                .orElseThrow(() -> new BoardException(BoardErrorCode.BOARD_NOT_FOUND));
+
+        if (!board.getMemberUid().equals(memberUid))
+            throw new BoardException(BoardErrorCode.FORBIDDEN);
+
+        board.setTitle(request.title().trim());
+        board.setContent(request.content());
+
+        return toDetailResponse(board);
+    }
+
+    @Transactional
+    public void deleteBoard(Long memberUid, Long boardId) {
+
+        BoardEntity board = boardRepository.findById(boardId)
+                .orElseThrow(() -> new BoardException(BoardErrorCode.BOARD_NOT_FOUND));
+
+        if (!board.getMemberUid().equals(memberUid) && !isAdmin(memberUid))
+            throw new BoardException(BoardErrorCode.FORBIDDEN);
+
+        // 좋아요, 댓글은 DB의 ON DELETE CASCADE로 함께 삭제된다.
+        boardRepository.delete(board);
+    }
+
+    public LikeResponse getLike(Long memberUid, Long boardId) {
+
+        if (!boardRepository.existsById(boardId))
+            throw new BoardException(BoardErrorCode.BOARD_NOT_FOUND);
+
+        return new LikeResponse(
+                boardLikeRepository.existsByBoardIdAndMemberUid(boardId, memberUid),
+                boardLikeRepository.countByBoardId(boardId)
+        );
+    }
+
+    @Transactional
+    public LikeResponse toggleLike(Long memberUid, Long boardId) {
+
+        if (!boardRepository.existsById(boardId))
+            throw new BoardException(BoardErrorCode.BOARD_NOT_FOUND);
+
+        Optional<BoardLikeEntity> like =
+                boardLikeRepository.findByBoardIdAndMemberUid(boardId, memberUid);
+
+        boolean liked;
+
+        if (like.isPresent()) {
+            boardLikeRepository.delete(like.get());
+            liked = false;
+        } else {
+            boardLikeRepository.save(new BoardLikeEntity(memberUid, boardId));
+            liked = true;
+        }
+
+        boardLikeRepository.flush();
+
+        return new LikeResponse(
+                liked,
+                boardLikeRepository.countByBoardId(boardId)
+        );
+    }
+
+    private void validateBoard(BoardRequest request) {
+
+        if (request == null ||
+                request.title() == null ||
+                request.title().isBlank() ||
+                request.content() == null ||
+                request.content().isBlank()
         ) {
-            throw new IllegalArgumentException("제목과 본문에 공백이 있을 수 없습니다.");
+            throw new BoardException(BoardErrorCode.EMPTY_INPUT);
         }
 
-        Date now = new Date();
+        if (request.title().trim().length() > MAX_TITLE_LENGTH)
+            throw new BoardException(BoardErrorCode.TITLE_TOO_LONG);
 
-        BoardEntity boardEntity = new BoardEntity(memberUid, title, content, now);
-        boardEntity.setViewCount(0L);
-        boardRepository.save(boardEntity);
+        if (request.content().length() > MAX_CONTENT_LENGTH)
+            throw new BoardException(BoardErrorCode.CONTENT_TOO_LONG);
     }
 
-    public BoardDTO getBoard(Long boardId) {
-        Optional<BoardEntity> optionalBoard =
-                boardRepository.findById(boardId);
-
-        if (optionalBoard.isEmpty()) {
-            throw new IllegalArgumentException("게시글을 찾을 수 없습니다.");
-        }
-
-        BoardEntity boardEntity = optionalBoard.get();
-
-        boardEntity.setViewCount(
-                boardEntity.getViewCount() + 1
-        );
-
-        Long count = boardLikeRepository.countLikesByBoardId(boardId);
-
-        boardRepository.save(boardEntity);
-
-        return new BoardDTO(
-                boardEntity.getBoardId(),
-                boardEntity.getMemberUid(),
-                boardEntity.getTitle(),
-                boardEntity.getContent(),
-                boardEntity.getViewCount(),
-                boardEntity.getBoardCreatedAt(),
-                count
-        );
+    private boolean isAdmin(Long memberUid) {
+        return memberRepository.findById(memberUid)
+                .map(member -> member.getRole() == RoleType.ADMIN)
+                .orElse(false);
     }
 
-    public BoardDTO updateBoard(Long boardId, BoardDTO boardDTO) {
-        Optional<BoardEntity> optionalBoard =
-                boardRepository.findById(boardId);
+    private BoardDetailResponse toDetailResponse(BoardEntity board) {
 
-        if (optionalBoard.isEmpty()) {
-            throw new IllegalArgumentException("게시글 번호를 찾을 수 없습니다.");
-        }
+        String memberName = memberRepository.findById(board.getMemberUid())
+                .map(member -> member.getMemberName())
+                .orElse("알 수 없음");
 
-        Long Count = boardLikeRepository.countLikesByBoardId(boardId);
-
-        BoardEntity boardEntity = optionalBoard.get();
-
-        boardEntity.setContent(boardDTO.getContent());
-        boardEntity.setTitle(boardDTO.getTitle());
-        boardRepository.save(boardEntity);
-
-        return new BoardDTO(
-                boardEntity.getBoardId(),
-                boardEntity.getMemberUid(),
-                boardEntity.getTitle(),
-                boardEntity.getContent(),
-                boardEntity.getViewCount(),
-                boardEntity.getBoardCreatedAt(),
-                Count
+        return new BoardDetailResponse(
+                board.getBoardId(),
+                board.getMemberUid(),
+                memberName,
+                board.getTitle(),
+                board.getContent(),
+                board.getViewCount(),
+                boardLikeRepository.countByBoardId(board.getBoardId()),
+                board.getBoardCreatedAt()
         );
-    }
-
-    public void deleteBoard(Long boardId) {
-        Optional<BoardEntity> optionalBoard =
-                boardRepository.findById(boardId);
-
-        if (optionalBoard.isEmpty()) {
-            throw new IllegalArgumentException("boardId를 찾을 수 없습니다.");
-        }
-
-        BoardEntity entity = optionalBoard.get();
-
-        boardRepository.delete(entity);
-    }
-
-    public Long likeAction(Long boardId, MemberDTO memberDTO) {
-
-        BoardLikeEntity boardLikeEntity = new BoardLikeEntity(
-                memberDTO.getMemberUid(),
-                boardId
-        );
-
-        boardLikeRepository.save(boardLikeEntity);
-
-        return boardLikeRepository.countLikesByBoardId(boardId);
     }
 }
