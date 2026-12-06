@@ -1,5 +1,7 @@
 package ZooStock.zoostock_backend.auth;
 
+import ZooStock.zoostock_backend.global.code.BaseErrorCode;
+import ZooStock.zoostock_backend.global.code.GeneralErrorCode;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -19,7 +21,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        //codex
         String path = request.getServletPath();
         String method = request.getMethod();
 
@@ -71,7 +72,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (authorization == null ||
                 !authorization.startsWith("Bearer ")
         ) {
-            response.sendError(401, "JWT가 없습니다.");
+            sendUnauthorized(response, GeneralErrorCode.TOKEN_MISSING);
             return;
         }
 
@@ -83,11 +84,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             memberUid = jwtProvider.getMemberUid(memberToken);
             request.setAttribute("memberUid", memberUid);
         } catch (JwtException | IllegalArgumentException e) {
-            response.sendError(401, "JWT인증에 실패했습니다.");
+            sendUnauthorized(response, GeneralErrorCode.TOKEN_INVALID);
             return;
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    // 필터는 @RestControllerAdvice 밖이라 ApiResponse 형식 JSON을 직접 쓴다.
+    private void sendUnauthorized(HttpServletResponse response, BaseErrorCode code) throws IOException {
+        response.setStatus(code.getStatus().value());
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write(
+                "{\"isSuccess\":false,\"code\":\"" + code.getCode()
+                        + "\",\"message\":\"" + code.getMessage() + "\",\"result\":null}"
+        );
     }
 
 }

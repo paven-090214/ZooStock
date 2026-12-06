@@ -26,6 +26,7 @@ public class CommentService {
     private final BoardRepository boardRepository;
     private final MemberRepository memberRepository;
 
+    @Transactional(readOnly = true)
     public List<CommentResponse> getComments(Long boardId) {
 
         if (!boardRepository.existsById(boardId))

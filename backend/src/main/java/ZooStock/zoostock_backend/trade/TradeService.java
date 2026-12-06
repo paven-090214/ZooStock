@@ -153,7 +153,7 @@ public class TradeService {
             BigDecimal oldQuantity = BigDecimal.valueOf(tokenHoldingEntity.getQuantity());
             BigDecimal newQuantity = oldQuantity.add(BigDecimal.valueOf(quantity));
             BigDecimal curTotal = BigDecimal.valueOf(total);
-            // 기존 보유 원가와 이번 매수 금액의 합계를 새 보유 수량으로 나눔 <- codex
+            // 기존 보유 원가와 이번 매수 금액의 합계를 새 보유 수량으로 나눔
             BigDecimal newAvg = oldAvg.multiply(oldQuantity)
                     .add(curTotal)
                     .divide(newQuantity, 2, RoundingMode.HALF_UP);

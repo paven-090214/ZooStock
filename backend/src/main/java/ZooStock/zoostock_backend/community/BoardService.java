@@ -36,6 +36,7 @@ public class BoardService {
     private final CommentRepository commentRepository;
     private final MemberRepository memberRepository;
 
+    @Transactional(readOnly = true)
     public Page<BoardListResponse> getBoards(int page) {
 
         if (page <= 0)
@@ -77,10 +78,11 @@ public class BoardService {
     @Transactional
     public BoardDetailResponse getBoard(Long boardId) {
 
+        if (boardRepository.increaseViewCount(boardId) == 0)
+            throw new BoardException(BoardErrorCode.BOARD_NOT_FOUND);
+
         BoardEntity board = boardRepository.findById(boardId)
                 .orElseThrow(() -> new BoardException(BoardErrorCode.BOARD_NOT_FOUND));
-
-        board.setViewCount(board.getViewCount() + 1);
 
         return toDetailResponse(board);
     }
@@ -136,6 +138,7 @@ public class BoardService {
         boardRepository.delete(board);
     }
 
+    @Transactional(readOnly = true)
     public LikeResponse getLike(Long memberUid, Long boardId) {
 
         if (!boardRepository.existsById(boardId))
